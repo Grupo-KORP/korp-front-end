@@ -1,5 +1,6 @@
 import { maskPhone } from "../utils/inputMasks";
 import FormValidationNotice from "../components/ui/FormValidationNotice";
+import IconActionButton from "../components/ui/IconActionButton";
 import RequiredMark from "../components/ui/RequiredMark";
 import React, { useEffect, useRef, useState, useCallback } from "react";
 import "../styles/base-reset.css";
@@ -138,6 +139,7 @@ export default function CadastroFinanceiroPage({ modeSelector }) {
   const [totalPages, setTotalPages] = useState(1);
   const [loadingList, setLoadingList] = useState(false);
   const [form, setForm] = useState(emptyForm);
+  const [editingId, setEditingId] = useState(null);
   const [errors, setErrors] = useState({});
   const [search, setSearch] = useState(searchParams.get("busca") || "");
 
@@ -241,7 +243,7 @@ export default function CadastroFinanceiroPage({ modeSelector }) {
     const errs = {};
     if (!form.nome.trim() || form.nome.trim().split(/\s+/).length < 2)
       errs.nome = "Informe o nome completo.";
-    if (!form.email || !form.email.includes("@"))
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim()))
       errs.email = "Informe um e-mail válido.";
     if (!form.fone || form.fone.replace(/\D/g, "").length < 10)
       errs.fone = "Telefone inválido.";
@@ -255,20 +257,53 @@ export default function CadastroFinanceiroPage({ modeSelector }) {
 
     setLoading(true);
     try {
-      await api.post("/usuario", {
-        nome: form.nome.trim(), email: form.email.trim(), senha: "",
-        telefone: form.fone, role: 2, ativo: form.status === "Ativo",
-      });
-      toast.success("Usuário do financeiro cadastrado com sucesso! Verifique o e-mail para receber a senha de acesso da conta!", { duration: 7000 });
+      if (editingId !== null) {
+        await api.put(`/usuario/${editingId}`, {
+          nome: form.nome.trim(),
+          email: form.email.trim(),
+          telefone: form.fone,
+          ativo: form.status === "Ativo",
+        });
+        toast.success("Usuário do financeiro atualizado com sucesso!");
+      } else {
+        await api.post("/usuario", {
+          nome: form.nome.trim(), email: form.email.trim(), senha: "",
+          telefone: form.fone, role: 2, ativo: form.status === "Ativo",
+        });
+        toast.success("Usuário do financeiro cadastrado com sucesso! Verifique o e-mail para receber a senha de acesso da conta!", { duration: 7000 });
+      }
 
       await fetchFinanceiros(currentPage, search);
       setForm(emptyForm);
+      setEditingId(null);
+      setErrors({});
 
     } catch (error) {
-      toast.error(error.response?.data?.message || error.message || "Erro ao cadastrar usuário do financeiro. Tente novamente.");
+      toast.error(error.response?.data?.message || error.message || (editingId !== null
+        ? "Erro ao atualizar usuário do financeiro. Tente novamente."
+        : "Erro ao cadastrar usuário do financeiro. Tente novamente."));
     } finally {
       setLoading(false);
     }
+  }
+
+  function handleEdit(financeiro) {
+    const ativo = (financeiro.ativo ?? financeiro.status) === true
+      || (financeiro.ativo ?? financeiro.status) === "true";
+    setEditingId(financeiro.idUsuario);
+    setForm({
+      nome: financeiro.nome || "",
+      email: financeiro.email || "",
+      fone: maskPhone(financeiro.telefone || ""),
+      status: ativo ? "Ativo" : "Inativo",
+    });
+    setErrors({});
+  }
+
+  function handleCancelEdit() {
+    setEditingId(null);
+    setForm(emptyForm);
+    setErrors({});
   }
 
   return (
@@ -315,7 +350,7 @@ export default function CadastroFinanceiroPage({ modeSelector }) {
                 </div>
 
                 <div className="catalog-data-table vendedores-data-table" style={{
-                  "--catalog-columns": "minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr)",
+                  "--catalog-columns": "minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) 100px",
                 }}>
                 {/* Table header */}
                 <div className="catalog-table-head vendedores-table-head">
@@ -327,6 +362,9 @@ export default function CadastroFinanceiroPage({ modeSelector }) {
                   </span>
                   <span>
                     Status do Colaborador
+                  </span>
+                  <span className="row-tools-heading">
+                    Ferramentas
                   </span>
                 </div>
 
@@ -365,7 +403,13 @@ export default function CadastroFinanceiroPage({ modeSelector }) {
                         {(v.ativo ?? v.status) === true || (v.ativo ?? v.status) === "true" ? "Ativo" : "Inativo"}
                       </span>
 
-
+                      <div className="row-tools">
+                        <IconActionButton
+                          icon="edit"
+                          title={`Editar ${v.nome}`}
+                          onClick={() => handleEdit(v)}
+                        />
+                      </div>
                     </div>
                   )))}
                 </div>
@@ -392,10 +436,12 @@ export default function CadastroFinanceiroPage({ modeSelector }) {
                       d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
                   </svg>
                   <h3 className={`text-xs font-extrabold tracking-widest uppercase ${textoM}`}>
-                    Cadastrar usuário financeiro
+                    {editingId !== null ? "Editar usuário financeiro" : "Cadastrar usuário financeiro"}
                   </h3>
                 </div>
-                <p className={`text-[10px] tracking-wider uppercase ${textoS}`}>Formulário de Cadastro</p>
+                <p className={`text-[10px] tracking-wider uppercase ${textoS}`}>
+                  {editingId !== null ? "Formulário de edição" : "Formulário de Cadastro"}
+                </p>
               </div>
 
 
@@ -441,27 +487,43 @@ export default function CadastroFinanceiroPage({ modeSelector }) {
                   <label htmlFor="status-colaborador" className={`text-[10px] font-bold tracking-widest uppercase block mb-1 ${textoS}`}>
                     Status do Colaborador
                   </label>
-                    <select
-                      id="status-colaborador"
-                      name="status"
-                      value={form.status}
-                      onChange={handleFormChange}
-                      disabled={loading}
-                      className={`w-full px-3.5 py-2.5 rounded-xl border text-sm focus:outline-none focus:ring-2 focus:ring-blue-300 transition ${inputBg}`}
-                    >
-                      <option value="Ativo">Ativo</option>
-                      <option value="Inativo">Inativo</option>
-                    </select>
+                    {editingId !== null && form.status === "Inativo" ? (
+                      <input
+                        id="status-colaborador"
+                        type="text"
+                        value="Inativo"
+                        readOnly
+                        className={`w-full px-3.5 py-2.5 rounded-xl border text-sm focus:outline-none cursor-not-allowed ${inputBg}`}
+                      />
+                    ) : (
+                      <select
+                        id="status-colaborador"
+                        name="status"
+                        value={form.status}
+                        onChange={handleFormChange}
+                        disabled={loading}
+                        className={`w-full px-3.5 py-2.5 rounded-xl border text-sm focus:outline-none focus:ring-2 focus:ring-blue-300 transition ${inputBg}`}
+                      >
+                        <option value="Ativo">Ativo</option>
+                        <option value="Inativo">Inativo</option>
+                      </select>
+                    )}
 
                 </div>
 
                 <div className="registration-form-footer">
                   <FormValidationNotice visible={Object.keys(errors).length > 0} />
                 <div className="flex gap-2 mt-1">
+                  {editingId !== null && (
+                    <button data-ui-action type="button" onClick={handleCancelEdit} disabled={loading}
+                      className={`flex-1 py-3 rounded-xl border text-sm font-semibold transition-colors disabled:opacity-60 ${borda} ${textoS} ${hover}`}>
+                      Cancelar
+                    </button>
+                  )}
                   <button data-ui-action type="submit" disabled={loading}
                     className="flex-1 py-3 rounded-xl text-sm font-bold text-white tracking-wide transition-all duration-200 hover:opacity-90 active:scale-[0.98] shadow-md disabled:opacity-60 disabled:cursor-not-allowed"
                     style={{ background: "linear-gradient(135deg, #1a3a7a 0%, #2d5fa6 100%)" }}>
-                    {loading ? "Aguarde..." : "Cadastrar"}
+                    {loading ? "Aguarde..." : editingId !== null ? "Salvar" : "Cadastrar"}
                   </button>
                 </div>
                 </div>
