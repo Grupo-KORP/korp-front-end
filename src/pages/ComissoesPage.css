@@ -633,6 +633,7 @@
 }
 
 .comissoes-home-parcela-info { grid-column: 1 / -1; }
+.comissoes-home-parcela > .comissoes-status-options { grid-column: 1 / -1; }
 .comissoes-home-parcela > .comissoes-status { grid-column: 3; justify-self: end; align-self: end; margin-bottom: 6px; }
 .comissoes-home-parcela > label { min-width: 0; }
 
@@ -773,6 +774,24 @@
   font-weight: 800;
 }
 
+.comissoes-order-button {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.comissoes-order-button:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
 .comissoes-page-dark .comissoes-table td:first-child span {
   color: #f9fafb;
 }
@@ -897,7 +916,7 @@
   font-weight: 700;
 }
 
-.comissoes-status-modal-dark .comissoes-status-options legend {
+.comissoes-page-dark .comissoes-status-options legend {
   color: #9ca3af;
 }
 
@@ -920,7 +939,7 @@
 }
 
 .comissoes-status-choice:disabled {
-  cursor: wait;
+  cursor: default;
   opacity: 0.7;
 }
 

@@ -18,7 +18,6 @@ const STATUS = {
   cancelada: "Cancelada",
 };
 
-const STATUS_OPTIONS = Object.values(STATUS);
 const STATUS_COMISSAO_OPTIONS = [
   { value: "PENDENTE", label: STATUS.pendente },
   { value: "LIBERADA", label: STATUS.liberada },
@@ -350,12 +349,14 @@ function Icone({ tipo }) {
 }
 
 function totalComissao(venda) {
-  return venda.parcelas.reduce((total, parcela) => total + parcela.valor, 0);
+  return (venda.parcelas || []).reduce((total, parcela) => total + Number(parcela.valor || 0), 0);
 }
 
 function statusVenda(venda) {
-  if (venda.parcelas.every((parcela) => parcela.status === STATUS.paga)) return STATUS.paga;
-  if (venda.parcelas.some((parcela) => parcela.status === STATUS.liberada)) return STATUS.liberada;
+  const parcelas = venda.parcelas || [];
+  if (parcelas.length > 0 && parcelas.every((parcela) => parcela.status === STATUS.cancelada)) return STATUS.cancelada;
+  if (parcelas.length > 0 && parcelas.every((parcela) => parcela.status === STATUS.paga)) return STATUS.paga;
+  if (parcelas.some((parcela) => parcela.status === STATUS.liberada)) return STATUS.liberada;
   return STATUS.pendente;
 }
 
@@ -380,85 +381,37 @@ function StatusBadge({ status, children }) {
   return <span className={`comissoes-status status-${normalizar(status)}`}>{children || formatarStatusPagamento(status)}</span>;
 }
 
-function ModalStatusComissao({ comissao, dark, salvando, onClose, onSave }) {
-  const dialog = useRef(null);
-  const [status, setStatus] = useState(comissao.statusCodigo);
-
-  useEffect(() => {
-    const modal = dialog.current;
-    modal.showModal();
-    return () => modal.close();
-  }, []);
-
-  const confirmar = async () => {
-    if (await onSave(comissao.idComissao, status)) onClose();
-  };
-
-  return (
-    <dialog
-      ref={dialog}
-      className={`comissoes-status-modal${dark ? " comissoes-status-modal-dark" : ""}`}
-      aria-labelledby="comissoes-status-modal-title"
-      onCancel={(event) => { event.preventDefault(); if (!salvando) onClose(); }}
-      onClick={(event) => { if (event.target === dialog.current && !salvando) onClose(); }}
-    >
-      <div className="comissoes-status-modal-content">
-        <header className="comissoes-status-modal-header">
-          <div>
-            <p>Gestão de comissões</p>
-            <h2 id="comissoes-status-modal-title">Alterar status</h2>
-          </div>
-          <button type="button" className="comissoes-modal-close" aria-label="Fechar" disabled={salvando} onClick={onClose}>
-            <Icone tipo="fechar" />
-          </button>
-        </header>
-        <div className="comissoes-status-modal-body">
-          <p><strong>Pedido:</strong> {comissao.pedido}</p>
-          <p><strong>Parcela:</strong> {comissao.numero}</p>
-          <fieldset className="comissoes-status-options">
-            <legend>Novo status</legend>
-            {STATUS_COMISSAO_OPTIONS.map((option) => (
-              <button
-                key={option.value}
-                type="button"
-                className={`comissoes-status-choice comissoes-status status-${normalizar(option.label)}${status === option.value ? " is-selected" : ""}`}
-                aria-pressed={status === option.value}
-                disabled={salvando}
-                onClick={() => setStatus(option.value)}
-              >
-                {option.label}
-              </button>
-            ))}
-          </fieldset>
-        </div>
-        <footer className="comissoes-status-modal-actions">
-          <button type="button" className="comissoes-status-cancel" disabled={salvando} onClick={onClose}>Cancelar</button>
-          <button type="button" className="comissoes-status-confirm" disabled={salvando || status === comissao.statusCodigo} onClick={confirmar}>
-            {salvando ? "Salvando..." : "Salvar status"}
-          </button>
-        </footer>
-      </div>
-    </dialog>
-  );
-}
-
-function VendaModal({ venda, onClose, onStatusChange, onNotaChange, escuro }) {
+function VendaModal({ venda, onClose, onStatusChange, onStatusSaved, escuro }) {
   const [rascunho, setRascunho] = useState(null);
+  const [salvando, setSalvando] = useState(false);
   const editando = rascunho !== null;
   if (!venda) return null;
   const pedido = venda.detalhesPedido || {};
-  const pagamentoAVista = normalizar(pedido.metodoPagamento || "") !== "boleto";
-  const pagamentos = pagamentoAVista && venda.parcelas.length > 0
+  const parcelasVenda = venda.parcelas || [];
+  const metodoPagamento = normalizar(pedido.metodoPagamento || "");
+  const pagamentoAVista = metodoPagamento === "a vista" || metodoPagamento === "avista";
+  const pagamentos = pagamentoAVista && parcelasVenda.length > 0
     ? [{
-      ...venda.parcelas[0],
+      ...parcelasVenda[0],
       valor: totalComissao(venda),
       status: statusVenda(venda),
-      notaFiscal: [...new Set(venda.parcelas.map((parcela) => parcela.notaFiscal).filter(Boolean))].join(", "),
+      notaFiscal: [...new Set(parcelasVenda.map((parcela) => parcela.notaFiscal).filter(Boolean))].join(", "),
     }]
-    : venda.parcelas;
-  const atualizarPagamento = (callback, pagamentoId, valor) => {
-    const registros = pagamentoAVista ? venda.parcelas : venda.parcelas.filter((parcela) => parcela.id === pagamentoId);
-    registros.forEach((parcela) => callback(venda.id, parcela.id, valor));
+    : parcelasVenda;
+  const alterouPagamento = Boolean(rascunho?.some((pagamento) => {
+    const original = pagamentos.find((item) => item.id === pagamento.id);
+    return original && (
+      pagamento.status !== original.status
+      || (pagamento.notaFiscal || "") !== (original.notaFiscal || "")
+    );
+  }));
+  const atualizarPagamento = async (pagamentoId, status, notaFiscal) => {
+    const registros = pagamentoAVista ? parcelasVenda : parcelasVenda.filter((parcela) => parcela.id === pagamentoId);
+    const resultados = await Promise.all(registros.map((parcela) => onStatusChange(parcela.idComissao, status, notaFiscal)));
+    return {
+      sucesso: resultados.every(Boolean),
+      algumSalvo: resultados.some(Boolean),
+    };
   };
   const editarPagamento = (id, campo, valor) => {
     setRascunho((atuais) => atuais.map((pagamento) => pagamento.id !== id
@@ -469,23 +422,45 @@ function VendaModal({ venda, onClose, onStatusChange, onNotaChange, escuro }) {
         ...(campo === "status" && valor !== STATUS.paga ? { notaFiscal: "" } : {}),
       }));
   };
-  const salvarPagamentos = () => {
-    rascunho.forEach((pagamento) => {
-      const original = pagamentos.find((item) => item.id === pagamento.id);
-      if (pagamento.status !== original.status) {
-        atualizarPagamento(onStatusChange, pagamento.id, pagamento.status);
+  const salvarPagamentos = async () => {
+    if (!alterouPagamento) return;
+    setSalvando(true);
+    let pagamentoSalvo = false;
+    try {
+      for (const pagamento of rascunho) {
+        const original = pagamentos.find((item) => item.id === pagamento.id);
+        if (original && (
+          pagamento.status !== original.status
+          || (pagamento.notaFiscal || "") !== (original.notaFiscal || "")
+        )) {
+          const resultado = await atualizarPagamento(pagamento.id, pagamento.status, pagamento.notaFiscal || "");
+          pagamentoSalvo = pagamentoSalvo || resultado.algumSalvo;
+          if (!resultado.sucesso) {
+            if (pagamentoSalvo) onStatusSaved();
+            return;
+          }
+        }
       }
-      if (pagamento.notaFiscal !== original.notaFiscal) {
-        atualizarPagamento(onNotaChange, pagamento.id, pagamento.notaFiscal);
+      setRascunho(null);
+      if (pagamentoSalvo) {
+        onStatusSaved();
+        toast.success("Pagamento atualizado.");
       }
-    });
-    setRascunho(null);
-    toast.success("Pagamentos atualizados com sucesso!");
+    } finally {
+      setSalvando(false);
+    }
   };
   const produto = pedido.produto || {};
   const status = statusVenda(venda);
   const metodos = { "a vista": "AVISTA", boleto: "BOLETO" };
-  const pessoa = (dados = {}) => ({ ...dados, telefone: dados.telefone ?? dados.fone });
+  const formatarMoedaDetalhe = (valor) => (
+    valor == null || valor === "" || !Number.isFinite(Number(valor))
+      ? "Não informado"
+      : formatarMoeda(valor)
+  );
+  const pessoa = (dados = {}) => typeof dados === "string"
+    ? { nomeFantasia: dados }
+    : ({ ...dados, telefone: dados.telefone ?? dados.fone });
   const detalhes = {
     cliente: pessoa(pedido.cliente),
     distribuidor: pessoa(pedido.distribuidor),
@@ -493,15 +468,15 @@ function VendaModal({ venda, onClose, onStatusChange, onNotaChange, escuro }) {
       ...pedido,
       numeroNotaDistribuidor: pedido.numeroNotaDistribuidor ?? pedido.notaFiscal,
       metodoPagamento: metodos[normalizar(pedido.metodoPagamento || "")] || pedido.metodoPagamento || "",
-      quantidadeParcelas: pagamentoAVista ? 0 : venda.parcelas.length,
+      quantidadeParcelas: pagamentoAVista ? 0 : parcelasVenda.length,
     },
     produto: {
       ...produto,
       descricao: produto.descricao || venda.venda,
-      valorUnitario: formatarMoeda(produto.valorUnitario),
-      valorTotal: formatarMoeda(produto.valorTotal),
-      valorUnitarioFaturado: formatarMoeda(produto.valorUnitarioFaturado),
-      totalFaturado: formatarMoeda(produto.totalFaturado ?? venda.valorVenda),
+      valorUnitario: formatarMoedaDetalhe(produto.valorUnitario),
+      valorTotal: formatarMoedaDetalhe(produto.valorTotal),
+      valorUnitarioFaturado: formatarMoedaDetalhe(produto.valorUnitarioFaturado),
+      totalFaturado: formatarMoedaDetalhe(produto.totalFaturado ?? venda.valorVenda),
     },
   };
   return (
@@ -523,13 +498,13 @@ function VendaModal({ venda, onClose, onStatusChange, onNotaChange, escuro }) {
             <div className="flex flex-wrap gap-2">
               {editando ? (
                 <>
-                  <button data-ui-action type="button" onClick={() => setRascunho(null)}
+                  <button data-ui-action type="button" disabled={salvando} onClick={() => setRascunho(null)}
                     className={`px-5 py-2 rounded-xl text-xs font-bold tracking-wider uppercase transition-all border ${escuro ? "bg-gray-800 border-gray-600 text-gray-200 hover:bg-gray-700" : "bg-white border-gray-200 text-gray-600 hover:bg-gray-100"}`}>
                     Cancelar
                   </button>
-                  <button data-ui-action type="button" onClick={salvarPagamentos}
+                  <button data-ui-action type="button" disabled={!alterouPagamento || salvando} onClick={salvarPagamentos}
                     className="modal-save-button px-5 py-2 rounded-xl text-xs font-bold tracking-wider uppercase transition-all bg-blue-600 text-white hover:bg-blue-700">
-                    Salvar
+                    {salvando ? "Salvando..." : "Salvar"}
                   </button>
                 </>
               ) : (
@@ -549,23 +524,29 @@ function VendaModal({ venda, onClose, onStatusChange, onNotaChange, escuro }) {
                     <span>{formatarMoeda(parcela.valor)} - prevista para {formatarData(parcela.previsao)}</span>
                   </div>
 
-                  <label>
-                    Status
-                    <select disabled={!editando} value={parcela.status} onChange={(event) => editarPagamento(parcela.id, "status", event.target.value)}>
-                      {STATUS_OPTIONS.map((option) => (
-                        <option key={option} value={option}>
-                          {formatarStatusPagamento(option)}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                  <fieldset className="comissoes-status-options">
+                    <legend>Status</legend>
+                    {STATUS_COMISSAO_OPTIONS.map((option) => (
+                      <button
+                        key={option.value}
+                        type="button"
+                        className={`comissoes-status-choice comissoes-status status-${normalizar(option.label)}${parcela.status === option.label ? " is-selected" : ""}`}
+                        aria-pressed={parcela.status === option.label}
+                        disabled={!editando || salvando}
+                        onClick={() => editarPagamento(parcela.id, "status", option.label)}
+                      >
+                        {option.label}
+                      </button>
+                    ))}
+                  </fieldset>
 
                   {parcela.status === STATUS.paga && (
                     <label>
                       Nota Fiscal do Vendedor
                       <input
                         type="text"
-                        disabled={!editando}
+                        disabled={!editando || salvando}
+                        maxLength={100}
                         value={parcela.notaFiscal}
                         onChange={(event) => editarPagamento(parcela.id, "notaFiscal", event.target.value)}
                         placeholder="Ex: NF-0000"
@@ -594,8 +575,7 @@ export default function ComissoesPage() {
   const [selecao, setSelecao] = useState(() => ({ type: "month", y: hoje.getFullYear(), m: hoje.getMonth() }));
   const [emitindoRelatorio, setEmitindoRelatorio] = useState(false);
   const [atualizacaoComissoes, setAtualizacaoComissoes] = useState(0);
-  const [comissoesSalvando, setComissoesSalvando] = useState({});
-  const [comissaoSelecionada, setComissaoSelecionada] = useState(null);
+  const [vendaSelecionada, setVendaSelecionada] = useState(null);
   const relatorioEmAndamento = useRef(false);
 
   useEffect(() => {
@@ -635,24 +615,70 @@ export default function ComissoesPage() {
     PENDENTE: STATUS.pendente,
     CANCELADA: STATUS.cancelada,
   }[String(status || "").toUpperCase()] || status);
-  const converterParcela = (parcela) => ({
-    id: `${parcela.idPedido}-${parcela.numeroParcela}`,
-    idComissao: parcela.idComissao,
-    numero: `${parcela.numeroParcela}/${parcela.totalParcelas}`,
-    valor: parcela.valorComissao,
-    previsao: parcela.dataVencimento,
-    statusCodigo: String(parcela.status || "").toUpperCase(),
-    status: statusParaTela(parcela.status),
-    venda: {
-      id: parcela.codigoPedido || parcela.idPedido,
-      venda: parcela.produto,
-      cliente: parcela.cliente,
-      vendedor: parcela.vendedor,
-      detalhesPedido: { numeroPedido: parcela.codigoPedido || parcela.idPedido },
-    },
-  });
+  const converterParcela = (parcela) => {
+    const vendaOriginal = parcela.venda && typeof parcela.venda === "object" ? parcela.venda : {};
+    const pedidoOriginal = parcela.detalhesPedido || parcela.pedido || vendaOriginal.detalhesPedido || {};
+    const produtoOriginal = pedidoOriginal.produto ?? parcela.produto ?? vendaOriginal.produto ?? "";
+    const clienteOriginal = pedidoOriginal.cliente ?? parcela.cliente ?? vendaOriginal.cliente ?? "";
+    const vendedorOriginal = parcela.vendedor ?? vendaOriginal.vendedor ?? pedidoOriginal.vendedor ?? "";
+    const produto = typeof produtoOriginal === "object"
+      ? produtoOriginal
+      : { descricao: produtoOriginal };
+    const cliente = typeof clienteOriginal === "object"
+      ? clienteOriginal
+      : { nomeFantasia: clienteOriginal };
+    const codigoPedido = parcela.codigoPedido || parcela.idPedido || vendaOriginal.id;
+    const nomeProduto = produto.descricao || produto.nome || vendaOriginal.venda || "";
+    const nomeCliente = cliente.nomeFantasia || cliente.razaoSocial || cliente.nome || "";
+    const nomeVendedor = typeof vendedorOriginal === "object"
+      ? vendedorOriginal.nome || vendedorOriginal.nomeCompleto || ""
+      : vendedorOriginal;
+
+    return {
+      id: `${parcela.idPedido}-${parcela.numeroParcela}`,
+      idComissao: parcela.idComissao,
+      numero: `${parcela.numeroParcela}/${parcela.totalParcelas}`,
+      valor: parcela.valorComissao,
+      previsao: parcela.dataVencimento,
+      statusCodigo: String(parcela.status || "").toUpperCase(),
+      status: statusParaTela(parcela.status),
+      origem: parcela,
+      venda: {
+        ...vendaOriginal,
+        id: codigoPedido,
+        venda: nomeProduto,
+        cliente: nomeCliente,
+        vendedor: nomeVendedor,
+        valorVenda: parcela.valorVenda ?? parcela.valorFaturamento ?? produto.totalFaturado,
+        detalhesPedido: {
+          ...pedidoOriginal,
+          numeroPedido: pedidoOriginal.numeroPedido || codigoPedido,
+          metodoPagamento: parcela.metodoPagamento ?? pedidoOriginal.metodoPagamento,
+          cliente,
+          distribuidor: parcela.distribuidor ?? pedidoOriginal.distribuidor ?? {},
+          produto,
+          resumoFinanceiro: parcela.resumoFinanceiro ?? pedidoOriginal.resumoFinanceiro,
+        },
+      },
+    };
+  };
   const parcelasFiltradas = (dadosComissoes?.pagamentosPeriodo || []).map(converterParcela);
   const proximasLiberacoes = (dadosComissoes?.proximasLiberacoes || []).map(converterParcela);
+  const criarVendaDetalhe = (venda) => {
+    const parcelasDaVenda = parcelasFiltradas.filter((parcela) => parcela.venda.id === venda.id);
+    return {
+      ...venda,
+      parcelas: parcelasDaVenda.map((parcela) => ({
+        id: parcela.id,
+        idComissao: parcela.idComissao,
+        numero: parcela.numero,
+        valor: Number(parcela.valor || 0),
+        status: parcela.status,
+        previsao: parcela.previsao,
+        notaFiscal: parcela.origem.notaFiscalVendedor ?? parcela.origem.notaFiscal ?? "",
+      })),
+    };
+  };
   const contadores = {
     [STATUS.paga]: dadosComissoes?.parcelasPagas ?? 0,
     [STATUS.liberada]: dadosComissoes?.parcelasLiberadas ?? 0,
@@ -661,25 +687,54 @@ export default function ComissoesPage() {
   const totalPaginas = dadosComissoes?.totalPaginas ?? 0;
   const tituloTabela = filtrosKpi.find((filtro) => filtro.chave === filtroAtivo)?.rotulo || "Pagamentos do período";
 
-  async function salvarStatusComissao(idComissao, status) {
+  async function salvarStatusComissao(
+    idComissao,
+    status,
+    notaFiscalVendedor,
+    { atualizar = true, notificar = true } = {}
+  ) {
     if (idComissao == null) {
       toast.error("A API não retornou o identificador da comissão.");
       return;
     }
 
-    const chave = String(idComissao);
-    setComissoesSalvando((atuais) => ({ ...atuais, [chave]: true }));
     try {
-      await atualizarStatusComissao(idComissao, status);
-      toast.success("Status da comissão atualizado.");
-      setAtualizacaoComissoes((atual) => atual + 1);
+      await atualizarStatusComissao(idComissao, status, notaFiscalVendedor);
+      if (notificar) toast.success("Status da comissão atualizado.");
+      if (atualizar) setAtualizacaoComissoes((atual) => atual + 1);
       return true;
     } catch (erro) {
       toast.error(erro.message || "Não foi possível atualizar o status da comissão.");
       return false;
-    } finally {
-      setComissoesSalvando((atuais) => ({ ...atuais, [chave]: false }));
     }
+  }
+
+  async function salvarStatusDaVenda(idComissao, status, notaFiscalVendedor) {
+    const option = STATUS_COMISSAO_OPTIONS.find((item) => item.label === status);
+    if (!option) {
+      toast.error("O status selecionado não é válido.");
+      return false;
+    }
+
+    const salvo = await salvarStatusComissao(
+      idComissao,
+      option.value,
+      notaFiscalVendedor,
+      { atualizar: false, notificar: false }
+    );
+    if (salvo) {
+      setVendaSelecionada((venda) => venda && ({
+        ...venda,
+        parcelas: venda.parcelas.map((parcela) => parcela.idComissao === idComissao
+          ? { ...parcela, status, statusCodigo: option.value, notaFiscal: notaFiscalVendedor || "" }
+          : parcela),
+      }));
+    }
+    return salvo;
+  }
+
+  function atualizarListaComissoes() {
+    setAtualizacaoComissoes((atual) => atual + 1);
   }
 
   async function emitirRelatorio() {
@@ -707,13 +762,14 @@ export default function ComissoesPage() {
   return (
     <div className={`comissoes-page ${modoEscuro ? "comissoes-page-dark" : ""}`}>
       <NavbarFinanceiro />
-      {comissaoSelecionada && (
-        <ModalStatusComissao
-          comissao={comissaoSelecionada}
-          dark={modoEscuro}
-          salvando={Boolean(comissoesSalvando[String(comissaoSelecionada.idComissao)])}
-          onClose={() => setComissaoSelecionada(null)}
-          onSave={salvarStatusComissao}
+      {vendaSelecionada && (
+        <VendaModal
+          key={vendaSelecionada.id}
+          venda={vendaSelecionada}
+          escuro={modoEscuro}
+          onClose={() => setVendaSelecionada(null)}
+          onStatusChange={salvarStatusDaVenda}
+          onStatusSaved={atualizarListaComissoes}
         />
       )}
 
@@ -781,10 +837,20 @@ export default function ComissoesPage() {
                   </thead>
                   <tbody>
                     {parcelasFiltradas.map(({ venda, ...parcela }) => (
-                      <tr key={`${venda.id}-${parcela.id}`}>
+                      <tr key={`${venda.id}-${parcela.id}`} onClick={() => setVendaSelecionada(criarVendaDetalhe(venda))}>
                         <td>
-                          <strong>{venda.id}</strong>
-                          <span>{venda.venda}</span>
+                          <button
+                            type="button"
+                            className="comissoes-order-button"
+                            aria-label={`Abrir detalhes do pedido ${venda.id}`}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              setVendaSelecionada(criarVendaDetalhe(venda));
+                            }}
+                          >
+                            <strong>{venda.id}</strong>
+                            <span>{venda.venda}</span>
+                          </button>
                         </td>
                         <td>{venda.cliente}</td>
                         <td>{venda.vendedor}</td>
@@ -798,15 +864,6 @@ export default function ComissoesPage() {
                         <td>
                           <StatusComissaoCell
                             status={parcela.status}
-                            identificador={parcela.idComissao ?? parcela.id}
-                            disabled={parcela.idComissao == null || Boolean(comissoesSalvando[String(parcela.idComissao)])}
-                            onEdit={() => setComissaoSelecionada({
-                              idComissao: parcela.idComissao,
-                              statusCodigo: parcela.statusCodigo,
-                              status: parcela.status,
-                              pedido: venda.id,
-                              numero: parcela.numero,
-                            })}
                           />
                         </td>
                       </tr>

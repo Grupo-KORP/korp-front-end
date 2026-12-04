@@ -296,8 +296,10 @@ export function buscarComissoesFinanceiro({ ano, mes, busca, status, pagina = 0,
   return buscarBlocoFinanceiro("comissoes", { ano, mes, busca, status, pagina, tamanho }, { signal });
 }
 
-export async function atualizarStatusComissao(idComissao, status) {
-  const { data } = await api.patch(`/financeiro/home/comissoes/${idComissao}/status`, { status });
+export async function atualizarStatusComissao(idComissao, status, notaFiscalVendedor) {
+  const body = { status };
+  if (notaFiscalVendedor !== undefined) body.notaFiscalVendedor = notaFiscalVendedor;
+  const { data } = await api.patch(`/financeiro/home/comissoes/${idComissao}/status`, body);
   return data;
 }
 
