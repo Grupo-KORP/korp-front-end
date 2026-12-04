@@ -13,16 +13,18 @@ export default function StatusComissaoCell({ status, identificador, disabled = f
   return (
     <div className="comissoes-status-cell">
       <span className={`comissoes-status status-${normalizarStatus(status)}`}>{rotulo}</span>
-      <button
-        type="button"
-        className="comissoes-status-edit-button"
-        aria-label={`Alterar status da comissão ${identificador}`}
-        title={disabled ? "Identificador da comissão indisponível" : "Editar status"}
-        disabled={disabled}
-        onClick={onEdit}
-      >
-        <ActionIcon name="edit" />
-      </button>
+      {onEdit && (
+        <button
+          type="button"
+          className="comissoes-status-edit-button"
+          aria-label={`Alterar status da comissão ${identificador}`}
+          title={disabled ? "Identificador da comissão indisponível" : "Editar status"}
+          disabled={disabled}
+          onClick={onEdit}
+        >
+          <ActionIcon name="edit" />
+        </button>
+      )}
     </div>
   );
 }
