@@ -371,7 +371,6 @@ export default function ClientePage() {
     setLoading(true);
     try {
       if (editingId) {
-        console.log("Payload para contatos:", contatosPayload);
         // Etapa 1: atualiza dados da empresa
         await api.put(`/cliente/${editingId}`, companyPayload);
         // Etapa 2: atualiza contatos separadamente

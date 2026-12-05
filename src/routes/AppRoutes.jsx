@@ -19,17 +19,19 @@ function AppRoutes() {
       <Route path="/" element={<Navigate to="/login" replace />} />
       <Route path="*"           element={<Navigate to="/login" replace />} />
       <Route path="/login"      element={<LoginPage />} />
-      <Route element={<ProtectedRoute />}>
+      <Route element={<ProtectedRoute perfis={["ROLE_FINAN", "ROLE_ADMIN"]} />}>
         <Route path="/financeiro/home" element={<HomeFinanceiro />} />
         <Route path="/financeiro/colaboradores" element={<VendedoresPage />} />
         <Route path="/financeiro/vendedores" element={<Navigate to="/financeiro/colaboradores" replace />} />
         <Route path="/financeiro/usuarios" element={<Navigate to="/financeiro/colaboradores" replace />} />
+        <Route path="/comissoes" element={<ComissoesPage />} />
+      </Route>
+      <Route element={<ProtectedRoute perfis={["ROLE_VEND"]} />}>
+        <Route path="/vendedores/home" element={<HomeVendedor />} />
+        <Route path="/vendedores/pedido" element={<PedidoPage />} />
         <Route path="/vendedores/cliente" element={<ClientePage />} />
         <Route path="/vendedores/distribuidor" element={<DistribuidorPage />} />
         <Route path="/vendedores/produtos" element={<ProdutoPage />} />
-        <Route path="/vendedores/pedido" element={<PedidoPage />} />
-        <Route path="/vendedores/home" element={<HomeVendedor />} />
-        <Route path="/comissoes" element={<ComissoesPage />} />
       </Route>
       <Route path="/vendedores/recuperar-senha" element={<PaginaRecuperarSenha />} />
       <Route path="/vendedores/redefinir-senha" element={<PaginaRedefinirSenha />} />

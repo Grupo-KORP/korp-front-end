@@ -2,13 +2,14 @@ import { formatarStatusPagamento } from "../services/statusPagamento.js";
 import React, { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import StatusComissaoCell from "../components/ui/StatusComissaoCell.jsx";
+import { confirmDelete } from "../components/modal/DeleteConfirmation.jsx";
 import ModalDetalheVenda from "../components/modal/Modaldetalhevenda.jsx";
 import NavbarFinanceiro from "../layout/NavbarFinanceiro.jsx";
 import logoTnd from "../assets/logo-tnd.webp";
 import DatePickerCalendar from "../components/ui/DatePickerCalendar.jsx";
 import { useDarkMode } from "../hooks/useDarkMode.jsx";
 import "./ComissoesPage.css";
-import { atualizarStatusComissao, buscarComissoesFinanceiro } from "../services/api.js";
+import { atualizarStatusComissao, buscarComissoesFinanceiro, buscarDetalheComissoes } from "../services/api.js";
 import Pagination from "../components/pagination/pagination.jsx";
 
 const STATUS = {
@@ -26,15 +27,6 @@ const STATUS_COMISSAO_OPTIONS = [
 ];
 
 const hoje = new Date();
-const amanha = new Date(hoje);
-amanha.setDate(hoje.getDate() + 1);
-
-const toISODate = (date) => {
-  const ano = date.getFullYear();
-  const mes = String(date.getMonth() + 1).padStart(2, "0");
-  const dia = String(date.getDate()).padStart(2, "0");
-  return `${ano}-${mes}-${dia}`;
-};
 
 const formatarData = (dateISO) =>
   new Date(`${dateISO}T12:00:00`).toLocaleDateString("pt-BR", {
@@ -54,277 +46,6 @@ const normalizar = (texto) =>
     .toLowerCase()
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "");
-
-const vendasMockadas = [
-  {
-    id: "VD-2048",
-    venda: "Sistema Korp Pro",
-    cliente: "Aurora Distribuidora",
-    vendedor: "Marina Lopes",
-    percentual: "8%",
-    dataVenda: toISODate(hoje),
-    valorVenda: 18750,
-    detalhesPedido: {
-      numeroPedido: "PED-1001",
-      vendedor: "Marina Lopes",
-      metodoPagamento: "À vista",
-      notaFiscal: "NF-7741",
-      observacoes: "Cliente com implantação prioritária",
-      statusPedido: "Em andamento",
-      cliente: {
-        nomeFantasia: "Aurora Distribuidora",
-        razaoSocial: "Aurora Distribuidora Ltda.",
-        cnpj: "12.345.678/0001-90",
-        inscricaoEstadual: "123.456.789",
-        fone: "(11) 3333-4444",
-        cep: "01310-100",
-        endereco: "Rua das Flores",
-        numero: "120",
-        complemento: "Sala 3",
-        cidade: "São Paulo",
-        uf: "SP",
-        contato: "Larissa Brito",
-        email: "financeiro@aurora.com.br",
-      },
-      distribuidor: {
-        nomeFantasia: "Korp Distribuição",
-        razaoSocial: "Korp Distribuição e Representações S.A.",
-        cnpj: "98.765.432/0001-10",
-        inscricaoEstadual: "987.654.321",
-        fone: "(11) 2222-3333",
-        cep: "04567-890",
-        endereco: "Avenida Paulista",
-        numero: "500",
-        complemento: "Andar 10",
-        cidade: "São Paulo",
-        uf: "SP",
-        contato: "Renato Costa",
-        email: "comercial@korpdist.com.br",
-      },
-      produto: {
-        descricao: "Sistema Korp Pro",
-        pn: "PN-1001",
-        entrega: "Entregue",
-        quantidade: 1,
-        valorUnitario: 18750,
-        valorTotal: 18750,
-        valorUnitarioFaturado: 18750,
-        totalFaturado: 18750,
-      },
-      resumoFinanceiro: {
-        valorCompra: 18750,
-        valorFaturamento: 18750,
-        totalComissaoBruta: 18750,
-      },
-    },
-    parcelas: [
-      { id: "2048-1", numero: "1/3", valor: 500, status: STATUS.paga, previsao: toISODate(hoje), notaFiscal: "NF-7741" },
-      { id: "2048-2", numero: "2/3", valor: 500, status: STATUS.liberada, previsao: toISODate(amanha), notaFiscal: "" },
-      { id: "2048-3", numero: "3/3", valor: 500, status: STATUS.pendente, previsao: "2026-08-16", notaFiscal: "" },
-    ],
-  },
-  {
-    id: "VD-2051",
-    venda: "Licencas Enterprise",
-    cliente: "Nexus Farma",
-    vendedor: "Rafael Nunes",
-    percentual: "6%",
-    dataVenda: toISODate(hoje),
-    valorVenda: 26400,
-    detalhesPedido: {
-      numeroPedido: "PED-1002",
-      vendedor: "Rafael Nunes",
-      metodoPagamento: "Boleto",
-      notaFiscal: "NF-7725",
-      observacoes: "Acompanhamento de implantação",
-      statusPedido: "Aguardando liberação",
-      cliente: {
-        nomeFantasia: "Nexus Farma",
-        razaoSocial: "Nexus Farma Medicamentos Ltda.",
-        cnpj: "22.333.444/0001-55",
-        inscricaoEstadual: "223.344.555",
-        fone: "(21) 5555-6666",
-        cep: "20040-020",
-        endereco: "Rua do Comércio",
-        numero: "90",
-        complemento: "Bloco B",
-        cidade: "Rio de Janeiro",
-        uf: "RJ",
-        contato: "Beatriz Gomes",
-        email: "compras@nexusfarma.com.br",
-      },
-      distribuidor: {
-        nomeFantasia: "Korp Distribuição",
-        razaoSocial: "Korp Distribuição e Representações S.A.",
-        cnpj: "98.765.432/0001-10",
-        inscricaoEstadual: "987.654.321",
-        fone: "(11) 2222-3333",
-        cep: "04567-890",
-        endereco: "Avenida Paulista",
-        numero: "500",
-        complemento: "Andar 10",
-        cidade: "São Paulo",
-        uf: "SP",
-        contato: "Renato Costa",
-        email: "comercial@korpdist.com.br",
-      },
-      produto: {
-        descricao: "Licenças Enterprise",
-        pn: "PN-2002",
-        entrega: "Pendente",
-        quantidade: 5,
-        valorUnitario: 5280,
-        valorTotal: 26400,
-        valorUnitarioFaturado: 5280,
-        totalFaturado: 26400,
-      },
-      resumoFinanceiro: {
-        valorCompra: 26400,
-        valorFaturamento: 26400,
-        totalComissaoBruta: 1584,
-      },
-    },
-    parcelas: [
-      { id: "2051-1", numero: "1/4", valor: 396, status: STATUS.liberada, previsao: toISODate(hoje), notaFiscal: "" },
-      { id: "2051-2", numero: "2/4", valor: 396, status: STATUS.pendente, previsao: toISODate(amanha), notaFiscal: "" },
-      { id: "2051-3", numero: "3/4", valor: 396, status: STATUS.pendente, previsao: "2026-08-20", notaFiscal: "" },
-      { id: "2051-4", numero: "4/4", valor: 396, status: STATUS.pendente, previsao: "2026-09-20", notaFiscal: "" },
-    ],
-  },
-  {
-    id: "VD-2060",
-    venda: "Implantacao Fiscal",
-    cliente: "Blue Norte",
-    vendedor: "Camila Andrade",
-    percentual: "10%",
-    dataVenda: "2026-07-12",
-    valorVenda: 9200,
-    detalhesPedido: {
-      numeroPedido: "PED-1003",
-      vendedor: "Camila Andrade",
-      metodoPagamento: "À vista",
-      notaFiscal: "NF-7730",
-      observacoes: "Pedido concluído com faturamento fechado",
-      statusPedido: "Finalizado",
-      cliente: {
-        nomeFantasia: "Blue Norte",
-        razaoSocial: "Blue Norte Comércio Ltda.",
-        cnpj: "33.444.555/0001-77",
-        inscricaoEstadual: "334.455.667",
-        fone: "(41) 7777-8888",
-        cep: "80020-000",
-        endereco: "Rua do Porto",
-        numero: "45",
-        complemento: "Galpão 2",
-        cidade: "Curitiba",
-        uf: "PR",
-        contato: "Lúcia Nunes",
-        email: "contato@bluenorte.com.br",
-      },
-      distribuidor: {
-        nomeFantasia: "Blue Norte Distribuidor",
-        razaoSocial: "Blue Norte Distribuidor Ltda.",
-        cnpj: "44.555.666/0001-88",
-        inscricaoEstadual: "445.566.777",
-        fone: "(41) 6666-7777",
-        cep: "80410-100",
-        endereco: "Rua das Indústrias",
-        numero: "77",
-        complemento: null,
-        cidade: "Curitiba",
-        uf: "PR",
-        contato: "Marcos Pinto",
-        email: "vendas@bluenortedistribuidor.com.br",
-      },
-      produto: {
-        descricao: "Implantação Fiscal",
-        pn: "PN-3003",
-        entrega: "Concluída",
-        quantidade: 1,
-        valorUnitario: 9200,
-        valorTotal: 9200,
-        valorUnitarioFaturado: 9200,
-        totalFaturado: 9200,
-      },
-      resumoFinanceiro: {
-        valorCompra: 9200,
-        valorFaturamento: 9200,
-        totalComissaoBruta: 920,
-      },
-    },
-    parcelas: [
-      { id: "2060-1", numero: "1/2", valor: 460, status: STATUS.paga, previsao: "2026-07-12", notaFiscal: "NF-7730" },
-      { id: "2060-2", numero: "2/2", valor: 460, status: STATUS.pendente, previsao: toISODate(amanha), notaFiscal: "" },
-    ],
-  },
-  {
-    id: "VD-2072",
-    venda: "Suporte Premium",
-    cliente: "Grupo Sentinela",
-    vendedor: "Marina Lopes",
-    percentual: "7%",
-    dataVenda: "2026-07-09",
-    valorVenda: 12600,
-    detalhesPedido: {
-      numeroPedido: "PED-1004",
-      vendedor: "Marina Lopes",
-      metodoPagamento: "À vista",
-      notaFiscal: "NF-7718",
-      observacoes: "Contrato anual com renovação automática",
-      statusPedido: "Em andamento",
-      cliente: {
-        nomeFantasia: "Grupo Sentinela",
-        razaoSocial: "Grupo Sentinela Serviços S.A.",
-        cnpj: "55.666.777/0001-99",
-        inscricaoEstadual: "556.677.888",
-        fone: "(31) 9999-0000",
-        cep: "30140-070",
-        endereco: "Rua da Liberdade",
-        numero: "300",
-        complemento: "Sala 8",
-        cidade: "Belo Horizonte",
-        uf: "MG",
-        contato: "Clara Mendes",
-        email: "financeiro@sentinela.com.br",
-      },
-      distribuidor: {
-        nomeFantasia: "Korp Distribuição",
-        razaoSocial: "Korp Distribuição e Representações S.A.",
-        cnpj: "98.765.432/0001-10",
-        inscricaoEstadual: "987.654.321",
-        fone: "(11) 2222-3333",
-        cep: "04567-890",
-        endereco: "Avenida Paulista",
-        numero: "500",
-        complemento: "Andar 10",
-        cidade: "São Paulo",
-        uf: "SP",
-        contato: "Renato Costa",
-        email: "comercial@korpdist.com.br",
-      },
-      produto: {
-        descricao: "Suporte Premium",
-        pn: "PN-4004",
-        entrega: "Agendada",
-        quantidade: 1,
-        valorUnitario: 12600,
-        valorTotal: 12600,
-        valorUnitarioFaturado: 12600,
-        totalFaturado: 12600,
-      },
-      resumoFinanceiro: {
-        valorCompra: 12600,
-        valorFaturamento: 12600,
-        totalComissaoBruta: 882,
-      },
-    },
-    parcelas: [
-      { id: "2072-1", numero: "1/3", valor: 294, status: STATUS.paga, previsao: "2026-07-09", notaFiscal: "NF-7718" },
-      { id: "2072-2", numero: "2/3", valor: 294, status: STATUS.liberada, previsao: "2026-08-09", notaFiscal: "" },
-      { id: "2072-3", numero: "3/3", valor: 294, status: STATUS.pendente, previsao: "2026-09-09", notaFiscal: "" },
-    ],
-  },
-];
 
 const filtrosKpi = [
   { chave: STATUS.paga, rotulo: "Parcelas Pagas" },
@@ -348,15 +69,48 @@ function Icone({ tipo }) {
   );
 }
 
-function totalComissao(venda) {
-  return (venda.parcelas || []).reduce((total, parcela) => total + Number(parcela.valor || 0), 0);
+const TAMANHO_PAGINA = 10;
+const TAMANHO_PAGINA_PDF = 100;
+
+const rotuloStatus = (codigo) => STATUS_COMISSAO_OPTIONS.find((option) => option.value === codigo)?.label || codigo;
+
+/* Parcela de comissão da API -> formato da tabela, do modal e do PDF */
+const converterParcela = (parcela) => ({
+  id: `${parcela.idPedido}-${parcela.numeroParcela}`,
+  idComissao: parcela.idComissao,
+  numero: `${parcela.numeroParcela}/${parcela.totalParcelas}`,
+  valor: parcela.valorComissao,
+  previsao: parcela.dataVencimento,
+  status: rotuloStatus(parcela.status),
+  notaFiscal: parcela.notaFiscalVendedor || "",
+  venda: {
+    id: parcela.codigoPedido,
+    idPedido: parcela.idPedido,
+    venda: parcela.produto,
+    cliente: parcela.cliente,
+    vendedor: parcela.vendedor,
+  },
+});
+
+const formatarProduto = (produto) => ({
+  ...produto,
+  valorUnitario: formatarMoeda(produto.valorUnitario),
+  valorTotal: formatarMoeda(produto.valorTotal),
+  valorUnitarioFaturado: formatarMoeda(produto.valorUnitarioFaturado),
+  totalFaturado: formatarMoeda(produto.totalFaturado),
+});
+
+function totalComissao(parcelas) {
+  return parcelas
+    .filter((parcela) => parcela.status !== STATUS.cancelada)
+    .reduce((total, parcela) => total + Number(parcela.valor || 0), 0);
 }
 
-function statusVenda(venda) {
-  const parcelas = venda.parcelas || [];
-  if (parcelas.length > 0 && parcelas.every((parcela) => parcela.status === STATUS.cancelada)) return STATUS.cancelada;
-  if (parcelas.length > 0 && parcelas.every((parcela) => parcela.status === STATUS.paga)) return STATUS.paga;
-  if (parcelas.some((parcela) => parcela.status === STATUS.liberada)) return STATUS.liberada;
+function statusPedido(parcelas) {
+  const ativas = parcelas.filter((parcela) => parcela.status !== STATUS.cancelada);
+  if (ativas.length === 0) return STATUS.cancelada;
+  if (ativas.every((parcela) => parcela.status === STATUS.paga)) return STATUS.paga;
+  if (ativas.some((parcela) => parcela.status === STATUS.liberada)) return STATUS.liberada;
   return STATUS.pendente;
 }
 
@@ -381,110 +135,67 @@ function StatusBadge({ status, children }) {
   return <span className={`comissoes-status status-${normalizar(status)}`}>{children || formatarStatusPagamento(status)}</span>;
 }
 
-function VendaModal({ venda, onClose, onStatusChange, onStatusSaved, escuro }) {
+function VendaModal({ pedido, onClose, onSaved, escuro }) {
   const [rascunho, setRascunho] = useState(null);
   const [salvando, setSalvando] = useState(false);
   const editando = rascunho !== null;
-  if (!venda) return null;
-  const pedido = venda.detalhesPedido || {};
-  const parcelasVenda = venda.parcelas || [];
-  const metodoPagamento = normalizar(pedido.metodoPagamento || "");
-  const pagamentoAVista = metodoPagamento === "a vista" || metodoPagamento === "avista";
-  const pagamentos = pagamentoAVista && parcelasVenda.length > 0
-    ? [{
-      ...parcelasVenda[0],
-      valor: totalComissao(venda),
-      status: statusVenda(venda),
-      notaFiscal: [...new Set(parcelasVenda.map((parcela) => parcela.notaFiscal).filter(Boolean))].join(", "),
-    }]
-    : parcelasVenda;
-  const alterouPagamento = Boolean(rascunho?.some((pagamento) => {
-    const original = pagamentos.find((item) => item.id === pagamento.id);
-    return original && (
-      pagamento.status !== original.status
-      || (pagamento.notaFiscal || "") !== (original.notaFiscal || "")
-    );
-  }));
-  const atualizarPagamento = async (pagamentoId, status, notaFiscal) => {
-    const registros = pagamentoAVista ? parcelasVenda : parcelasVenda.filter((parcela) => parcela.id === pagamentoId);
-    const resultados = await Promise.all(registros.map((parcela) => onStatusChange(parcela.idComissao, status, notaFiscal)));
-    return {
-      sucesso: resultados.every(Boolean),
-      algumSalvo: resultados.some(Boolean),
-    };
-  };
+  const { venda, detalhes, parcelas } = pedido;
+  const pagamentoAVista = detalhes.pedido?.metodoPagamento === "AVISTA" && parcelas.length === 1;
+  const status = statusPedido(parcelas);
+
+  const alteradas = (rascunho || []).filter((parcela) => {
+    const original = parcelas.find((item) => item.idComissao === parcela.idComissao);
+    return original && (parcela.status !== original.status || parcela.notaFiscal !== original.notaFiscal);
+  });
+
   const editarPagamento = (id, campo, valor) => {
-    setRascunho((atuais) => atuais.map((pagamento) => pagamento.id !== id
-      ? pagamento
+    setRascunho((atuais) => atuais.map((parcela) => parcela.id !== id
+      ? parcela
       : {
-        ...pagamento,
+        ...parcela,
         [campo]: valor,
         ...(campo === "status" && valor !== STATUS.paga ? { notaFiscal: "" } : {}),
       }));
   };
+
+  // Cancelamento é definitivo: o back recusa qualquer mudança depois dele
+  const estaCancelada = (idComissao) => parcelas.some((parcela) => parcela.idComissao === idComissao && parcela.status === STATUS.cancelada);
+
   const salvarPagamentos = async () => {
-    if (!alterouPagamento) return;
+    const canceladas = alteradas.filter((parcela) => parcela.status === STATUS.cancelada);
+    if (canceladas.length > 0 && !await confirmDelete({
+      action: "Cancelar",
+      entityLabel: "comissão",
+      name: `a comissão da parcela ${canceladas.map((parcela) => parcela.numero).join(", ")}`,
+      description: "A parcela do pedido também será cancelada, e isso não pode ser desfeito.",
+      confirmLabel: "Sim, cancelar",
+      cancelLabel: "Voltar",
+    })) return;
+
     setSalvando(true);
-    let pagamentoSalvo = false;
+    let salvas = 0;
     try {
-      for (const pagamento of rascunho) {
-        const original = pagamentos.find((item) => item.id === pagamento.id);
-        if (original && (
-          pagamento.status !== original.status
-          || (pagamento.notaFiscal || "") !== (original.notaFiscal || "")
-        )) {
-          const resultado = await atualizarPagamento(pagamento.id, pagamento.status, pagamento.notaFiscal || "");
-          pagamentoSalvo = pagamentoSalvo || resultado.algumSalvo;
-          if (!resultado.sucesso) {
-            if (pagamentoSalvo) onStatusSaved();
-            return;
-          }
-        }
+      for (const parcela of alteradas) {
+        const codigo = STATUS_COMISSAO_OPTIONS.find((option) => option.label === parcela.status).value;
+        await atualizarStatusComissao(parcela.idComissao, codigo, parcela.notaFiscal);
+        salvas += 1;
       }
       setRascunho(null);
-      if (pagamentoSalvo) {
-        onStatusSaved();
-        toast.success("Pagamento atualizado.");
-      }
+      toast.success("Pagamento atualizado.");
+    } catch (erro) {
+      // As parcelas que faltaram continuam no rascunho para tentar de novo
+      toast.error(erro.message || "Não foi possível atualizar o status da comissão.");
     } finally {
+      if (salvas > 0) await onSaved();
       setSalvando(false);
     }
   };
-  const produto = pedido.produto || {};
-  const status = statusVenda(venda);
-  const metodos = { "a vista": "AVISTA", boleto: "BOLETO" };
-  const formatarMoedaDetalhe = (valor) => (
-    valor == null || valor === "" || !Number.isFinite(Number(valor))
-      ? "Não informado"
-      : formatarMoeda(valor)
-  );
-  const pessoa = (dados = {}) => typeof dados === "string"
-    ? { nomeFantasia: dados }
-    : ({ ...dados, telefone: dados.telefone ?? dados.fone });
-  const detalhes = {
-    cliente: pessoa(pedido.cliente),
-    distribuidor: pessoa(pedido.distribuidor),
-    pedido: {
-      ...pedido,
-      numeroNotaDistribuidor: pedido.numeroNotaDistribuidor ?? pedido.notaFiscal,
-      metodoPagamento: metodos[normalizar(pedido.metodoPagamento || "")] || pedido.metodoPagamento || "",
-      quantidadeParcelas: pagamentoAVista ? 0 : parcelasVenda.length,
-    },
-    produto: {
-      ...produto,
-      descricao: produto.descricao || venda.venda,
-      valorUnitario: formatarMoedaDetalhe(produto.valorUnitario),
-      valorTotal: formatarMoedaDetalhe(produto.valorTotal),
-      valorUnitarioFaturado: formatarMoedaDetalhe(produto.valorUnitarioFaturado),
-      totalFaturado: formatarMoedaDetalhe(produto.totalFaturado ?? venda.valorVenda),
-    },
-  };
+
   return (
     <ModalDetalheVenda
-      key={venda.id}
-      venda={{ ...venda, nome: venda.venda, status, tipo: normalizar(status), comissao: formatarMoeda(totalComissao(venda)) }}
+      venda={{ ...venda, nome: venda.id, status, tipo: normalizar(status), comissao: formatarMoeda(totalComissao(parcelas)) }}
       mes="financeiro"
-      detalhesVenda={{ [`financeiro-${venda.id}`]: detalhes }}
+      detalhes={detalhes}
       aoFechar={onClose}
       escuro={escuro}
       somenteLeitura
@@ -502,13 +213,13 @@ function VendaModal({ venda, onClose, onStatusChange, onStatusSaved, escuro }) {
                     className={`px-5 py-2 rounded-xl text-xs font-bold tracking-wider uppercase transition-all border ${escuro ? "bg-gray-800 border-gray-600 text-gray-200 hover:bg-gray-700" : "bg-white border-gray-200 text-gray-600 hover:bg-gray-100"}`}>
                     Cancelar
                   </button>
-                  <button data-ui-action type="button" disabled={!alterouPagamento || salvando} onClick={salvarPagamentos}
+                  <button data-ui-action type="button" disabled={alteradas.length === 0 || salvando} onClick={salvarPagamentos}
                     className="modal-save-button px-5 py-2 rounded-xl text-xs font-bold tracking-wider uppercase transition-all bg-blue-600 text-white hover:bg-blue-700">
                     {salvando ? "Salvando..." : "Salvar"}
                   </button>
                 </>
               ) : (
-                <button data-ui-action type="button" onClick={() => setRascunho(pagamentos.map((pagamento) => ({ ...pagamento })))}
+                <button data-ui-action type="button" onClick={() => setRascunho(parcelas)}
                   className={`px-5 py-2 rounded-xl text-xs font-bold tracking-wider uppercase transition-all border ${escuro ? "bg-blue-500/10 border-blue-400 text-blue-400 hover:bg-blue-500/20" : "bg-blue-50 border-blue-500 text-blue-600 hover:bg-blue-100"}`}>
                   Editar
                 </button>
@@ -517,7 +228,7 @@ function VendaModal({ venda, onClose, onStatusChange, onStatusSaved, escuro }) {
             </div>
 
             <div className="comissoes-home-parcelas">
-              {(rascunho || pagamentos).map((parcela) => (
+              {(rascunho || parcelas).map((parcela) => (
                 <div className="comissoes-home-parcela" key={parcela.id}>
                   <div className="comissoes-home-parcela-info">
                     <strong>{pagamentoAVista ? "Pagamento à vista" : `Pagamento ${parcela.numero}`}</strong>
@@ -532,7 +243,7 @@ function VendaModal({ venda, onClose, onStatusChange, onStatusSaved, escuro }) {
                         type="button"
                         className={`comissoes-status-choice comissoes-status status-${normalizar(option.label)}${parcela.status === option.label ? " is-selected" : ""}`}
                         aria-pressed={parcela.status === option.label}
-                        disabled={!editando || salvando}
+                        disabled={!editando || salvando || estaCancelada(parcela.idComissao)}
                         onClick={() => editarPagamento(parcela.id, "status", option.label)}
                       >
                         {option.label}
@@ -564,6 +275,15 @@ function VendaModal({ venda, onClose, onStatusChange, onStatusSaved, escuro }) {
   );
 }
 
+/* Mesmos filtros para a tabela e para o PDF */
+const montarFiltro = (selecao, busca, status) => ({
+  ano: selecao?.y ?? hoje.getFullYear(),
+  mes: (selecao?.m ?? hoje.getMonth()) + 1,
+  dia: selecao?.type === "day" ? selecao.d : undefined,
+  busca: busca.trim() || undefined,
+  status: status ? status.toUpperCase() : undefined,
+});
+
 export default function ComissoesPage() {
   const { darkMode: modoEscuro } = useDarkMode();
   const [dadosComissoes, setDadosComissoes] = useState(null);
@@ -575,7 +295,8 @@ export default function ComissoesPage() {
   const [selecao, setSelecao] = useState(() => ({ type: "month", y: hoje.getFullYear(), m: hoje.getMonth() }));
   const [emitindoRelatorio, setEmitindoRelatorio] = useState(false);
   const [atualizacaoComissoes, setAtualizacaoComissoes] = useState(0);
-  const [vendaSelecionada, setVendaSelecionada] = useState(null);
+  const [pedidoSelecionado, setPedidoSelecionado] = useState(null);
+  const abrindoPedido = useRef(false);
   const relatorioEmAndamento = useRef(false);
 
   useEffect(() => {
@@ -585,12 +306,9 @@ export default function ComissoesPage() {
       setErroCarregamento("");
       try {
         const resposta = await buscarComissoesFinanceiro({
-          ano: selecao?.y ?? hoje.getFullYear(),
-          mes: (selecao?.m ?? hoje.getMonth()) + 1,
-          busca: busca.trim() || undefined,
-          status: filtroAtivo ? filtroAtivo.toUpperCase() : undefined,
+          ...montarFiltro(selecao, busca, filtroAtivo),
           pagina,
-          tamanho: 10,
+          tamanho: TAMANHO_PAGINA,
           signal: controller.signal,
         });
         setDadosComissoes(resposta);
@@ -609,76 +327,8 @@ export default function ComissoesPage() {
     };
   }, [atualizacaoComissoes, busca, filtroAtivo, pagina, selecao]);
 
-  const statusParaTela = (status) => ({
-    PAGA: STATUS.paga,
-    LIBERADA: STATUS.liberada,
-    PENDENTE: STATUS.pendente,
-    CANCELADA: STATUS.cancelada,
-  }[String(status || "").toUpperCase()] || status);
-  const converterParcela = (parcela) => {
-    const vendaOriginal = parcela.venda && typeof parcela.venda === "object" ? parcela.venda : {};
-    const pedidoOriginal = parcela.detalhesPedido || parcela.pedido || vendaOriginal.detalhesPedido || {};
-    const produtoOriginal = pedidoOriginal.produto ?? parcela.produto ?? vendaOriginal.produto ?? "";
-    const clienteOriginal = pedidoOriginal.cliente ?? parcela.cliente ?? vendaOriginal.cliente ?? "";
-    const vendedorOriginal = parcela.vendedor ?? vendaOriginal.vendedor ?? pedidoOriginal.vendedor ?? "";
-    const produto = typeof produtoOriginal === "object"
-      ? produtoOriginal
-      : { descricao: produtoOriginal };
-    const cliente = typeof clienteOriginal === "object"
-      ? clienteOriginal
-      : { nomeFantasia: clienteOriginal };
-    const codigoPedido = parcela.codigoPedido || parcela.idPedido || vendaOriginal.id;
-    const nomeProduto = produto.descricao || produto.nome || vendaOriginal.venda || "";
-    const nomeCliente = cliente.nomeFantasia || cliente.razaoSocial || cliente.nome || "";
-    const nomeVendedor = typeof vendedorOriginal === "object"
-      ? vendedorOriginal.nome || vendedorOriginal.nomeCompleto || ""
-      : vendedorOriginal;
-
-    return {
-      id: `${parcela.idPedido}-${parcela.numeroParcela}`,
-      idComissao: parcela.idComissao,
-      numero: `${parcela.numeroParcela}/${parcela.totalParcelas}`,
-      valor: parcela.valorComissao,
-      previsao: parcela.dataVencimento,
-      statusCodigo: String(parcela.status || "").toUpperCase(),
-      status: statusParaTela(parcela.status),
-      origem: parcela,
-      venda: {
-        ...vendaOriginal,
-        id: codigoPedido,
-        venda: nomeProduto,
-        cliente: nomeCliente,
-        vendedor: nomeVendedor,
-        valorVenda: parcela.valorVenda ?? parcela.valorFaturamento ?? produto.totalFaturado,
-        detalhesPedido: {
-          ...pedidoOriginal,
-          numeroPedido: pedidoOriginal.numeroPedido || codigoPedido,
-          metodoPagamento: parcela.metodoPagamento ?? pedidoOriginal.metodoPagamento,
-          cliente,
-          distribuidor: parcela.distribuidor ?? pedidoOriginal.distribuidor ?? {},
-          produto,
-          resumoFinanceiro: parcela.resumoFinanceiro ?? pedidoOriginal.resumoFinanceiro,
-        },
-      },
-    };
-  };
   const parcelasFiltradas = (dadosComissoes?.pagamentosPeriodo || []).map(converterParcela);
   const proximasLiberacoes = (dadosComissoes?.proximasLiberacoes || []).map(converterParcela);
-  const criarVendaDetalhe = (venda) => {
-    const parcelasDaVenda = parcelasFiltradas.filter((parcela) => parcela.venda.id === venda.id);
-    return {
-      ...venda,
-      parcelas: parcelasDaVenda.map((parcela) => ({
-        id: parcela.id,
-        idComissao: parcela.idComissao,
-        numero: parcela.numero,
-        valor: Number(parcela.valor || 0),
-        status: parcela.status,
-        previsao: parcela.previsao,
-        notaFiscal: parcela.origem.notaFiscalVendedor ?? parcela.origem.notaFiscal ?? "",
-      })),
-    };
-  };
   const contadores = {
     [STATUS.paga]: dadosComissoes?.parcelasPagas ?? 0,
     [STATUS.liberada]: dadosComissoes?.parcelasLiberadas ?? 0,
@@ -687,54 +337,55 @@ export default function ComissoesPage() {
   const totalPaginas = dadosComissoes?.totalPaginas ?? 0;
   const tituloTabela = filtrosKpi.find((filtro) => filtro.chave === filtroAtivo)?.rotulo || "Pagamentos do período";
 
-  async function salvarStatusComissao(
-    idComissao,
-    status,
-    notaFiscalVendedor,
-    { atualizar = true, notificar = true } = {}
-  ) {
-    if (idComissao == null) {
-      toast.error("A API não retornou o identificador da comissão.");
-      return;
-    }
+  async function carregarPedido(idPedido) {
+    const { detalhe, parcelas } = await buscarDetalheComissoes(idPedido);
+    const convertidas = parcelas.map(converterParcela);
+    setPedidoSelecionado({
+      venda: convertidas[0].venda,
+      parcelas: convertidas,
+      detalhes: {
+        ...detalhe,
+        produto: formatarProduto(detalhe.produto || {}),
+        produtos: (detalhe.produtos || []).map(formatarProduto),
+      },
+    });
+  }
 
+  async function abrirPedido(idPedido) {
+    if (abrindoPedido.current) return;
+    abrindoPedido.current = true;
     try {
-      await atualizarStatusComissao(idComissao, status, notaFiscalVendedor);
-      if (notificar) toast.success("Status da comissão atualizado.");
-      if (atualizar) setAtualizacaoComissoes((atual) => atual + 1);
-      return true;
+      await carregarPedido(idPedido);
     } catch (erro) {
-      toast.error(erro.message || "Não foi possível atualizar o status da comissão.");
-      return false;
+      toast.error(erro.message || "Não foi possível carregar os detalhes do pedido de venda.");
+    } finally {
+      abrindoPedido.current = false;
     }
   }
 
-  async function salvarStatusDaVenda(idComissao, status, notaFiscalVendedor) {
-    const option = STATUS_COMISSAO_OPTIONS.find((item) => item.label === status);
-    if (!option) {
-      toast.error("O status selecionado não é válido.");
-      return false;
-    }
-
-    const salvo = await salvarStatusComissao(
-      idComissao,
-      option.value,
-      notaFiscalVendedor,
-      { atualizar: false, notificar: false }
-    );
-    if (salvo) {
-      setVendaSelecionada((venda) => venda && ({
-        ...venda,
-        parcelas: venda.parcelas.map((parcela) => parcela.idComissao === idComissao
-          ? { ...parcela, status, statusCodigo: option.value, notaFiscal: notaFiscalVendedor || "" }
-          : parcela),
-      }));
-    }
-    return salvo;
-  }
-
-  function atualizarListaComissoes() {
+  async function atualizarAposSalvar() {
     setAtualizacaoComissoes((atual) => atual + 1);
+    try {
+      await carregarPedido(pedidoSelecionado.venda.idPedido);
+    } catch {
+      setPedidoSelecionado(null);
+    }
+  }
+
+  /* PDF: precisa de TODAS as parcelas do filtro, não só da página atual */
+  async function buscarTodasParcelas() {
+    const parcelas = [];
+    let proxima = 0;
+    let total = 1;
+    while (proxima < total) {
+      const resposta = await buscarComissoesFinanceiro({
+        ...montarFiltro(selecao, busca, filtroAtivo), pagina: proxima, tamanho: TAMANHO_PAGINA_PDF,
+      });
+      parcelas.push(...resposta.pagamentosPeriodo.map(converterParcela));
+      total = resposta.totalPaginas;
+      proxima += 1;
+    }
+    return parcelas;
   }
 
   async function emitirRelatorio() {
@@ -747,7 +398,7 @@ export default function ComissoesPage() {
       const periodo = data.toLocaleDateString("pt-BR", { ...(filtro.type === "day" ? { day: "2-digit" } : {}), month: "long", year: "numeric" });
       const { criarRelatorioComissoes } = await import("../services/relatorioComissoes.js");
       const indicadores = filtrosKpi.map(({ chave, rotulo }) => ({ rotulo, valor: contadores[chave] || 0 }));
-      const doc = await criarRelatorioComissoes({ parcelas: parcelasFiltradas, proximasLiberacoes, periodo, status: filtroAtivo, busca, indicadores });
+      const doc = await criarRelatorioComissoes({ parcelas: await buscarTodasParcelas(), proximasLiberacoes, periodo, status: filtroAtivo, busca, indicadores });
       const sufixo = `${filtro.y}-${String(filtro.m + 1).padStart(2, "0")}${filtro.type === "day" ? `-${String(filtro.d).padStart(2, "0")}` : ""}`;
       await doc.save(`relatorio-comissoes-${sufixo}.pdf`, { returnPromise: true });
       toast.success("Relatório PDF gerado com sucesso!");
@@ -762,14 +413,13 @@ export default function ComissoesPage() {
   return (
     <div className={`comissoes-page ${modoEscuro ? "comissoes-page-dark" : ""}`}>
       <NavbarFinanceiro />
-      {vendaSelecionada && (
+      {pedidoSelecionado && (
         <VendaModal
-          key={vendaSelecionada.id}
-          venda={vendaSelecionada}
+          key={pedidoSelecionado.venda.idPedido}
+          pedido={pedidoSelecionado}
           escuro={modoEscuro}
-          onClose={() => setVendaSelecionada(null)}
-          onStatusChange={salvarStatusDaVenda}
-          onStatusSaved={atualizarListaComissoes}
+          onClose={() => setPedidoSelecionado(null)}
+          onSaved={atualizarAposSalvar}
         />
       )}
 
@@ -837,7 +487,7 @@ export default function ComissoesPage() {
                   </thead>
                   <tbody>
                     {parcelasFiltradas.map(({ venda, ...parcela }) => (
-                      <tr key={`${venda.id}-${parcela.id}`} onClick={() => setVendaSelecionada(criarVendaDetalhe(venda))}>
+                      <tr key={`${venda.id}-${parcela.id}`} onClick={() => abrirPedido(venda.idPedido)}>
                         <td>
                           <button
                             type="button"
@@ -845,7 +495,7 @@ export default function ComissoesPage() {
                             aria-label={`Abrir detalhes do pedido ${venda.id}`}
                             onClick={(event) => {
                               event.stopPropagation();
-                              setVendaSelecionada(criarVendaDetalhe(venda));
+                              abrirPedido(venda.idPedido);
                             }}
                           >
                             <strong>{venda.id}</strong>
@@ -896,7 +546,7 @@ export default function ComissoesPage() {
                     </div>
                     <div>
                       <span>Pedido</span>
-                      <strong>{parcela.venda.detalhesPedido?.numeroPedido || parcela.venda.id}</strong>
+                      <strong>{parcela.venda.id}</strong>
                     </div>
                     <div>
                       <span>Parcela {parcela.numero}</span>

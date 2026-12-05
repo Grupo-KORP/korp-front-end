@@ -30,10 +30,9 @@ export async function criarRelatorioComissoes({ parcelas, proximasLiberacoes = [
     doc.text(periodo, margem, 20);
     adicionarLogoPdf(doc, logo, largura - margem - 30, 5, 30);
     doc.setTextColor(100, 116, 139); doc.setFontSize(8);
-    doc.text("Dados demonstrativos - painel ainda sem integração com o backend.", margem, 34);
     const filtros = doc.splitTextToSize(`Status: ${formatarStatusPagamento(status) || "Todos"} | Busca: ${busca?.trim() || "Todos os vendedores e pedidos"}`, largura - margem * 2);
-    doc.text(filtros, margem, 40);
-    y = 44 + filtros.length * 3.5;
+    doc.text(filtros, margem, 34);
+    y = 38 + filtros.length * 3.5;
     if (indicadores.length) {
       const resumo = doc.splitTextToSize(indicadores.map(({ rotulo, valor }) => `${rotulo}: ${valor}`).join(" | "), largura - margem * 2);
       doc.text(resumo, margem, y);

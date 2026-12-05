@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import ActionIcon from "../ui/ActionIcon";
 import "./DeleteConfirmation.css";
 
-export default function DeleteConfirmation({ name, entityLabel = "registro", busy = false, onCancel, onConfirm, description }) {
+export default function DeleteConfirmation({ name, entityLabel = "registro", busy = false, onCancel, onConfirm, description, action = "Excluir", confirmLabel = action, cancelLabel = "Cancelar" }) {
   const dialogRef = useRef(null);
   const cancelRef = useRef(null);
   const id = useId();
@@ -24,12 +24,12 @@ export default function DeleteConfirmation({ name, entityLabel = "registro", bus
     <div className="delete-confirmation-card">
       <div className="delete-confirmation-heading">
         <div className="delete-confirmation-icon" aria-hidden="true"><ActionIcon name="delete" /></div>
-        <h2 id={`${id}-title`}>Excluir {entityLabel}?</h2>
+        <h2 id={`${id}-title`}>{action} {entityLabel}?</h2>
       </div>
-      <p id={`${id}-description`}>Deseja realmente excluir <strong>{name || entityLabel}</strong>? {description || "Esta ação não pode ser desfeita."}</p>
+      <p id={`${id}-description`}>Deseja realmente {action.toLowerCase()} <strong>{name || entityLabel}</strong>? {description || "Esta ação não pode ser desfeita."}</p>
       <div className="delete-confirmation-actions">
-        <button type="button" disabled={busy} onClick={onConfirm} className="delete-confirmation-primary">{busy ? "Excluindo..." : "Excluir"}</button>
-        <button ref={cancelRef} type="button" disabled={busy} onClick={onCancel} className="delete-confirmation-secondary">Cancelar</button>
+        <button type="button" disabled={busy} onClick={onConfirm} className="delete-confirmation-primary">{busy ? "Excluindo..." : confirmLabel}</button>
+        <button ref={cancelRef} type="button" disabled={busy} onClick={onCancel} className="delete-confirmation-secondary">{cancelLabel}</button>
       </div>
     </div>
   </dialog>;

@@ -368,7 +368,6 @@ function VendedoresPanel({ modeSelector }) {
     if (!await confirmDelete({ entityLabel: "vendedor", name: vendedor?.nome || "Vendedor" })) return;
     setLoadingList(true);
     try {
-      console.log("Deletando vendedor com ID:", id);
       await api.delete(`/usuario/${id}`);
       toast.success("Vendedor removido com sucesso!");
       await fetchVendedores(currentPage, search);

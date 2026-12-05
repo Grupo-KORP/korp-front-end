@@ -107,7 +107,6 @@ export default function DistribuidorPage() {
       if (data.content !== undefined) {
         setRows(data.content.map((d) => mapDistribuidorToRow(d, handleEdit, handleDelete, handleView)));
         setTotalPages(data.totalPages ?? 1);
-        console.log("Distribuidores carregados:", data.content);
       } else {
         setRows(data.map((d) => mapDistribuidorToRow(d, handleEdit, handleDelete, handleView)));
         setTotalPages(1);
@@ -377,10 +376,6 @@ export default function DistribuidorPage() {
 
     try {
       if (editingId) {
-        console.log("Payload distribuidor:", {
-  ...companyPayload,
-  contatos: contatosPayload.contatos,
-});
         await api.put(
           `/distribuidor/${editingId}`,
           companyPayload
@@ -398,10 +393,6 @@ export default function DistribuidorPage() {
         setEditingId(null);
 
       } else {
-        console.log("Payload para criação:", {
-          ...companyPayload,
-          contatos: contatosPayload.contatos,
-        });
 
         await api.post("/distribuidor", {
           ...companyPayload,

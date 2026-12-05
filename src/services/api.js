@@ -76,18 +76,6 @@ export async function logout() {
   await api.post("/auth/logout");
 }
 
-export async function verificarPrimeiroAcesso(usuario) {
-  const sessao = usuario || await loadSession();
-  if (!sessao?.id) throw new Error("Sessão não encontrada");
-
-  const { data } = await api.get(`/usuario/${sessao.id}`);
-  if (!data) throw new Error("Usuário não encontrado");
-
-  const primeiroAcesso = Boolean(data.primeiroAcesso);
-
-  return primeiroAcesso;
-}
-
 // ─── Troca de Senha ───────────────────────────────────────────────────────
 
 export async function alterarSenha({ novaSenha }) {
@@ -270,8 +258,14 @@ export function buscarRankingVendedoresFinanceiro({ ano, mes, limite } = {}) {
   return buscarBlocoFinanceiro("ranking-vendedores", { ano, mes, limite });
 }
 
-export function buscarComissoesFinanceiro({ ano, mes, busca, status, pagina = 0, tamanho = 10, signal } = {}) {
-  return buscarBlocoFinanceiro("comissoes", { ano, mes, busca, status, pagina, tamanho }, { signal });
+export function buscarComissoesFinanceiro({ ano, mes, dia, busca, status, pagina = 0, tamanho = 10, signal } = {}) {
+  return buscarBlocoFinanceiro("comissoes", { ano, mes, dia, busca, status, pagina, tamanho }, { signal });
+}
+
+/** Dados do pedido e todas as suas parcelas de comissão, de qualquer mês. */
+export async function buscarDetalheComissoes(idPedido) {
+  const { data } = await api.get(`/financeiro/home/comissoes/pedidos/${idPedido}`);
+  return data;
 }
 
 export async function atualizarStatusComissao(idComissao, status, notaFiscalVendedor) {

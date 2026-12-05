@@ -258,6 +258,7 @@ export default function HomeFinanceiro() {
     Pago: "bg-green-50 text-green-600 border-green-200",
     Pendente: "bg-orange-50 text-orange-500 border-orange-200",
     "Em Análise": "bg-blue-50 text-blue-600 border-blue-200",
+    Cancelado: "bg-red-50 text-red-600 border-red-200",
   };
 
   function confirmarPeriodo() {
@@ -459,7 +460,7 @@ export default function HomeFinanceiro() {
               tint="blue"
               rotulo="Faturamento Total Estimado"
               valor={formatarMoedaBR(dados.faturamentoTotalEstimado)}
-              badge={`${dados.tendenciaFaturamento} vs mês ant.`}
+              badge={dados.tendenciaFaturamento === "Novo" ? "Sem base no mês ant." : `${dados.tendenciaFaturamento} vs mês ant.`}
               dark={modoEscuro}
             />
             <CardMetrica
@@ -506,7 +507,6 @@ export default function HomeFinanceiro() {
                   <div className="w-1 h-5 rounded-full bg-blue-700" />
                   <h2 className={`text-base font-bold ${textoM}`}>Evolução de Vendas</h2>
                 </div>
-                <button className="text-xs font-semibold text-blue-500 hover:text-blue-600">Ver detalhes</button>
               </div>
               <p className={`text-[10px] uppercase tracking-wider ${textoS} mb-3`}>
                 Faturamento dos últimos 6 meses
@@ -578,7 +578,7 @@ export default function HomeFinanceiro() {
                   <div className="w-1 h-5 rounded-full bg-blue-700" />
                   <h2 className={`text-base font-bold ${textoM}`}>Comissão por Vendedor</h2>
                 </div>
-                <button className="text-xs font-semibold text-blue-500 hover:text-blue-600">Ver todos vendedores</button>
+                <button className="text-xs font-semibold text-blue-500 hover:text-blue-600" onClick={() => navigate("/financeiro/colaboradores")}>Ver todos vendedores</button>
               </div>
               <p className={`text-[10px] uppercase tracking-wider ${textoS} mb-3`}>
                 Ranking dos vendedores · {periodoSelecionado}
@@ -627,7 +627,7 @@ export default function HomeFinanceiro() {
                 </div>
                 <p className={`text-[10px] uppercase tracking-wider ${textoS}`}>Pedidos de {periodoSelecionado}</p>
               </div>
-              <button className="text-xs font-semibold text-blue-500 hover:text-blue-600 whitespace-nowrap">Ver todos os pedidos</button>
+              <button className="text-xs font-semibold text-blue-500 hover:text-blue-600 whitespace-nowrap" onClick={() => navigate("/comissoes")}>Ver todos os pedidos</button>
             </div>
 
             <div className="overflow-x-auto">

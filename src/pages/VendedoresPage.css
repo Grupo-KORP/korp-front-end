@@ -552,7 +552,7 @@
 }
 
 @media (min-width: 1536px) {
-  .2xl\:w-96 {
+  .\32xl\:w-96 {
     width: 24rem;
   }
 }

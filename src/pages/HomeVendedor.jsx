@@ -8,15 +8,12 @@ import { useDarkMode } from "../hooks/useDarkMode";
 import { toast } from "sonner";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
-  alterarSenha,
   buscarPainelVendedor,
   buscarDetalheVenda,
-  verificarPrimeiroAcesso,
 } from "../services/api";
 import { useAuth } from "../hooks/useAuth";
 import ModalDetalheVenda from "../components/modal/Modaldetalhevenda";
 import DatePickerCalendar from "../components/ui/DatePickerCalendar";
-import ModalAlterarSenha from "../components/modal/ModalAlterarSenha";
 import Pagination from "../components/pagination/pagination";
 
 
@@ -307,7 +304,7 @@ function CardMetrica({ icone, rotulo, valor, badge, sub, ativo, aoClicar, dark }
 ══════════════════════════════════════════ */
 export default function HomeVendedor() {
   const { darkMode: modoEscuro } = useDarkMode();
-  const { usuario, initialized, isAuthenticated, hasRole } = useAuth();
+  const { initialized, isAuthenticated, hasRole } = useAuth();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
  
@@ -318,7 +315,6 @@ export default function HomeVendedor() {
   const [carregandoPainel, setCarregandoPainel] = useState(false);
   const [gerandoPdf, setGerandoPdf] = useState(false);
   const [atualizacaoPainel, setAtualizacaoPainel] = useState(0);
-  const [primeiroAcesso, setPrimeiroAcesso] = useState(null);
  
   const toastShown = useRef(false);
  
@@ -386,21 +382,7 @@ const periodo = useMemo(() => {
       toast.error("Acesso negado. Você não tem permissão para acessar esta página.");
       navigate("/financeiro/home");
     }
- 
-    verificarPrimeiroAcesso(usuario)
-      .then((isPrimeiro) => setPrimeiroAcesso(isPrimeiro))
-      .catch(() => setPrimeiroAcesso(false));
-  }, [initialized, isAuthenticated, hasRole, usuario, navigate]);
- 
-  async function handleAlterarSenha({ novaSenha }) {
-    try {
-      await alterarSenha({ novaSenha });
-      toast.success("Senha alterada com sucesso!");
-      setPrimeiroAcesso(false);
-    } catch (err) {
-      toast.error(err.message || "Erro ao alterar a senha.");
-    }
-  }
+  }, [initialized, isAuthenticated, hasRole, navigate]);
  
   /* ── Busca do painel: recarrega sempre que a URL (filtros/página) muda ── */
   useEffect(() => {
@@ -593,14 +575,6 @@ const periodo = useMemo(() => {
           aoFechar={() => setVendaNoModal(null)}
           aoAtualizar={() => setAtualizacaoPainel((valor) => valor + 1)}
           escuro={modoEscuro}
-        />
-      )}
- 
-      {primeiroAcesso === true && (
-        <ModalAlterarSenha
-          obrigatorio
-          aoConfirmar={handleAlterarSenha}
-          aoFechar={() => { }}
         />
       )}
  

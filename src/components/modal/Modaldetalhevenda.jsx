@@ -157,7 +157,7 @@ function vencimentoPrevisto(prazo) {
 }
 
 export default function ModalDetalheVenda({ venda, mes, detalhes: detalhesDireto, detalhesVenda, aoFechar, aoAtualizar, escuro, somenteLeitura = false, parcelasConteudo }) {
-    // Financeiro (ComissoesPage) informa mes/detalhesVenda; vendedor informa detalhes diretamente.
+    // Financeiro (ComissoesPage) informa "mes"; o vendedor, não.
     const modoFinanceiro = mes !== undefined;
     const chave = modoFinanceiro ? `${mes}-${venda.id}` : venda.id;
     const detalhes = detalhesDireto ?? detalhesVenda?.[chave];
@@ -463,7 +463,7 @@ export default function ModalDetalheVenda({ venda, mes, detalhes: detalhesDireto
                                             <CampoLeitura rotulo="Método de Pagamento" valor={boleto ? "Boleto" : "À vista"} escuro={escuro} />
                                             <CampoLeitura
                                                 rotulo="Condição de pagamento"
-                                                valor={boleto ? `Parcelado (${Math.max(1, datasPagamento.filter((data) => data !== "").length)}x)` : "À vista, sem parcelas"}
+                                                valor={boleto ? `Parcelado (${detalhes.pedido?.quantidadeParcelas ?? 1}x)` : "À vista, sem parcelas"}
                                                 escuro={escuro}
                                             />
                                         </>
